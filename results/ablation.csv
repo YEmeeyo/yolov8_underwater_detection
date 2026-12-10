@@ -1,0 +1,4 @@
+method,mAP50,mAP50_95,mAP75,precision,recall,holothurian_AP50,echinus_AP50,scallop_AP50,starfish_AP50,params_M,flops_G,run_dir
+YOLOv8s+RAB,0.8501,0.6658,0.7428,0.8632,0.7796,0.8702,0.9219,0.6776,0.9306,11.14,TBD,D:/CodeProjects/Workbuddy_Projects/yolov8_underwater_detection\runs\exp1_rab_yolov8s
+YOLOv8s+SPDConv,0.8553,0.6768,0.7569,0.8774,0.7822,0.8773,0.9221,0.6949,0.9268,11.14,TBD,D:/CodeProjects/Workbuddy_Projects/yolov8_underwater_detection\runs\exp2_spd_yolov8s
+YOLOv8s+SPDConv+BiFPN,0.8502,0.6686,0.7478,0.8630,0.7914,0.8640,0.9159,0.6918,0.9292,11.14,TBD,D:/CodeProjects/Workbuddy_Projects/yolov8_underwater_detection\runs\exp4_spd_bifpn_yolov8s

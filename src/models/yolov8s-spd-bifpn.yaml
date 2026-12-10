@@ -1,0 +1,37 @@
+# YOLOv8s + SPDConv + BiFPN —— 表征槽 + 融合槽级联（尝试 3）
+# 表征槽：SPDConv 替换主干 stem 的 stride=2 卷积（层 0），零信息丢失下采样。
+# 融合槽：BiFPN_Concat 替换 PAN 中 4 处 Concat，引入 BiFPN 的 fast normalized fusion
+#         （可学习加权），让跨尺度特征按内容自适应加权，缓解跨层语义冲突。
+# nc=4 对应 DUO 数据集（holothurian/echinus/scallop/starfish）
+
+nc: 4
+scales:
+  s: [0.33, 0.50, 1024] # YOLOv8s: depth=0.33, width=0.50
+
+backbone:
+  # [from, repeats, module, args]
+  - [-1, 1, SPDConv, [64, 1, 1]]  # 0-P1/2, 替换 Conv(3,64,3,2)
+  - [-1, 1, Conv, [128, 3, 2]]    # 1-P2/4
+  - [-1, 3, C2f, [128, True]]     # 2
+  - [-1, 1, Conv, [256, 3, 2]]    # 3-P3/8
+  - [-1, 6, C2f, [256, True]]     # 4
+  - [-1, 1, Conv, [512, 3, 2]]    # 5-P4/16
+  - [-1, 6, C2f, [512, True]]     # 6
+  - [-1, 1, Conv, [1024, 3, 2]]   # 7-P5/32
+  - [-1, 3, C2f, [1024, True]]    # 8
+  - [-1, 1, SPPF, [1024, 5]]      # 9
+
+head:
+  - [-1, 1, nn.Upsample, [None, 2, "nearest"]] # 10
+  - [[-1, 6], 1, BiFPN_Concat, [1]]   # 11 加权融合 backbone P4
+  - [-1, 3, C2f, [512]]               # 12
+  - [-1, 1, nn.Upsample, [None, 2, "nearest"]] # 13
+  - [[-1, 4], 1, BiFPN_Concat, [1]]   # 14 加权融合 backbone P3
+  - [-1, 3, C2f, [256]]               # 15 (P3/8-small)
+  - [-1, 1, Conv, [256, 3, 2]]        # 16
+  - [[-1, 12], 1, BiFPN_Concat, [1]]  # 17 加权融合 head P4
+  - [-1, 3, C2f, [512]]               # 18 (P4/16-medium)
+  - [-1, 1, Conv, [512, 3, 2]]        # 19
+  - [[-1, 9], 1, BiFPN_Concat, [1]]   # 20 加权融合 backbone SPPF
+  - [-1, 3, C2f, [1024]]              # 21 (P5/32-large)
+  - [[15, 18, 21], 1, Detect, [nc]]   # 22 Detect(P3, P4, P5)

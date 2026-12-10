@@ -1,0 +1,36 @@
+# YOLOv8s + SPDConv + CARAFE —— 表征槽 + 融合槽级联改造
+# 表征槽：SPDConv 替换主干 stem 的 stride=2 卷积（保小目标细节，零信息丢失下采样）
+# 融合槽：CARAFE 替换 head 的两处 nn.Upsample 最近邻上采样（内容感知上采样，保小目标语义）
+# nc=4 对应 DUO 数据集（holothurian/echinus/scallop/starfish）
+
+nc: 4
+scales:
+  s: [0.33, 0.50, 1024] # YOLOv8s: depth=0.33, width=0.50
+
+backbone:
+  # [from, repeats, module, args]
+  - [-1, 1, SPDConv, [64, 1, 1]]  # 0-P1/2, 替换 Conv(3,64,3,2)
+  - [-1, 1, Conv, [128, 3, 2]]    # 1-P2/4
+  - [-1, 3, C2f, [128, True]]     # 2
+  - [-1, 1, Conv, [256, 3, 2]]    # 3-P3/8
+  - [-1, 6, C2f, [256, True]]     # 4
+  - [-1, 1, Conv, [512, 3, 2]]    # 5-P4/16
+  - [-1, 6, C2f, [512, True]]     # 6
+  - [-1, 1, Conv, [1024, 3, 2]]   # 7-P5/32
+  - [-1, 3, C2f, [1024, True]]    # 8
+  - [-1, 1, SPPF, [1024, 5]]      # 9
+
+head:
+  - [-1, 1, CARAFE, [2]]        # 10 上采样（替换 nn.Upsample）
+  - [[-1, 6], 1, Concat, [1]]   # 11 cat backbone P4 (C2f 层6)
+  - [-1, 3, C2f, [512]]         # 12
+  - [-1, 1, CARAFE, [2]]        # 13 上采样（替换 nn.Upsample）
+  - [[-1, 4], 1, Concat, [1]]   # 14 cat backbone P3 (C2f 层4)
+  - [-1, 3, C2f, [256]]         # 15 (P3/8-small)
+  - [-1, 1, Conv, [256, 3, 2]]  # 16
+  - [[-1, 12], 1, Concat, [1]]  # 17 cat head P4 (C2f 层12)
+  - [-1, 3, C2f, [512]]         # 18 (P4/16-medium)
+  - [-1, 1, Conv, [512, 3, 2]]  # 19
+  - [[-1, 9], 1, Concat, [1]]   # 20 cat backbone SPPF (层9)
+  - [-1, 3, C2f, [1024]]        # 21 (P5/32-large)
+  - [[15, 18, 21], 1, Detect, [nc]] # 22 Detect(P3, P4, P5)
