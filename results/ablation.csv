@@ -7,3 +7,4 @@ YOLOv8s+SPDConv+CARAFE,0.8516,0.6734,0.7494,0.8791,0.7805,0.8779,0.9168,0.6784,0
 YOLOv8s+SPDConv+P2,0.8585,0.6808,0.7545,0.8701,0.7950,0.8762,0.9192,0.7052,0.9333,10.64,TBD,/mnt/workspace/yolov8_underwater_detection/runs/exp5_spd_p2_yolov8s
 YOLOv8s+SPDConv+Inner-CIoU,0.8530,0.6724,0.7475,0.8741,0.7846,0.8603,0.9172,0.7014,0.9333,11.14,TBD,/mnt/workspace/yolov8_underwater_detection/runs/exp6_spd_inner_ciou_yolov8s
 YOLOv8s+SPDConv+P2+Inner-CIoU,0.8614,0.6775,0.7566,0.8472,0.8008,0.8800,0.9236,0.7073,0.9346,10.64,TBD,/mnt/workspace/yolov8_underwater_detection/runs/exp7_spd_p2_inner_ciou_yolov8s
+YOLOv8s+P2,0.8606,0.6798,0.7600,0.8756,0.7866,0.8855,0.9237,0.6960,0.9370,10.64,TBD,/mnt/workspace/yolov8_underwater_detection/runs/exp8_p2_yolov8s

@@ -13,6 +13,7 @@ BASE = Path(__file__).resolve().parents[2]
 DATA = BASE / "data" / "duo.yaml"
 SPD_YAML = BASE / "src" / "models" / "yolov8s-spd.yaml"
 P2_YAML = BASE / "src" / "models" / "yolov8s-spd-p2.yaml"
+P2_NOSPD_YAML = BASE / "src" / "models" / "yolov8s-p2.yaml"
 WEIGHT = BASE / "yolov8s.pt"
 PROJECT = BASE / "runs"
 ABLATION_CSV = BASE / "results" / "ablation.csv"
@@ -41,6 +42,12 @@ EXPERIMENTS = {
         "name": "exp7_spd_p2_inner_ciou_yolov8s",
         "yaml": P2_YAML,
         "inner_ratio": 0.7,
+    },
+    "p2_nospd": {
+        "method": "YOLOv8s+P2",
+        "name": "exp8_p2_yolov8s",
+        "yaml": P2_NOSPD_YAML,
+        "inner_ratio": None,
     },
 }
 
@@ -88,8 +95,8 @@ def append_result(record: dict) -> None:
 
 
 def append_log(experiment: dict, metrics: dict, params_m: float, run_dir: Path) -> None:
-    baseline = {"mAP50": 0.8553, "mAP50_95": 0.6768, "mAP75": 0.7569,
-                "scallop_AP50": 0.6949}
+    baseline = {"mAP50": 0.8592, "mAP50_95": 0.6779, "mAP75": 0.7539,
+                "scallop_AP50": 0.7007}
     deltas = {
         "mAP50": metrics["mAP50"] - baseline["mAP50"],
         "mAP50_95": metrics["mAP50_95"] - baseline["mAP50_95"],
@@ -102,7 +109,7 @@ def append_log(experiment: dict, metrics: dict, params_m: float, run_dir: Path) 
             "训练配置：`imgsz=640 / epochs=150 / batch=16 / seed=0 / workers=4`。"
             f" Inner-CIoU ratio={experiment['inner_ratio'] or 'disabled'}。\n\n"
         )
-        stream.write("| 指标 | 结果 | 相对 SPDConv |\n|---|---:|---:|\n")
+        stream.write("| 指标 | 结果 | 相对 YOLOv8s 基线 |\n|---|---:|---:|\n")
         stream.write(f"| mAP@50 | {metrics['mAP50']:.2%} | {deltas['mAP50']:+.2%} |\n")
         stream.write(f"| mAP@50:95 | {metrics['mAP50_95']:.2%} | {deltas['mAP50_95']:+.2%} |\n")
         stream.write(f"| mAP@75 | {metrics['mAP75']:.2%} | {deltas['mAP75']:+.2%} |\n")
