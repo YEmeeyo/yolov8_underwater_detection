@@ -27,6 +27,7 @@ cp -v "$PATCH/nn/modules/rab.py"       "$SITE/nn/modules/"
 cp -v "$PATCH/nn/modules/carafe.py"    "$SITE/nn/modules/"
 cp -v "$PATCH/nn/modules/__init__.py"  "$SITE/nn/modules/"
 cp -v "$PATCH/nn/tasks.py"             "$SITE/nn/"
+cp -v "$PATCH/utils/loss.py"            "$SITE/utils/"
 
 # ---------- 4. 替换 Windows 路径为 Linux 路径 ----------
 echo ">>> [4/5] 替换硬编码的 Windows 路径 ..."

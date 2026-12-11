@@ -89,8 +89,76 @@ mAP@75 -0.91），未达验收线（任一项 +0.5pp），弃用。
 报告的 BiFPN 收益不能直接迁移到我们的 SPDConv 主干上（模块间存在耦合）。
 **下一步**：融合槽不再纠缠，转输出槽 —— P2 小目标检测头 + Inner-CIoU。
 
+### CARAFE 复跑（A10 24GB）—— 训练完成，未达验收线 ❌
+
+**做法**：在当前 DSW 的 NVIDIA A10（约 23 GB 可用显存）上，按 `imgsz=640 / epochs=150 / batch=16 / seed=0 / workers=4` 重新训练 SPDConv+CARAFE。第一次历史运行目录保留；本次结果位于 `runs/exp3_spd_carafe_yolov8s-2`。
+
+| 指标 | YOLOv8s+SPDConv | YOLOv8s+SPDConv+CARAFE | 变化 |
+|---|---:|---:|---:|
+| mAP@50 | 85.53% | 85.16% | -0.37pp |
+| mAP@50:95 | 67.68% | 67.34% | -0.34pp |
+| mAP@75 | 75.69% | 74.94% | -0.75pp |
+| Precision | 87.74% | 87.91% | +0.17pp |
+| Recall | 78.22% | 78.05% | -0.17pp |
+| 扇贝 AP@50 | 69.49% | 67.84% | -1.65pp |
+
+**结论**：训练顺利完成，无显存溢出；但相对 SPDConv 基准，mAP@50:95、mAP@75 和扇贝 AP@50 均下降，未达到任一指标提升 `+0.5pp` 的验收线，CARAFE 仍不采用。更充足的显存解决了工程崩溃问题，但结果不支持该融合模块在当前配置下带来精度收益。
+
+**评估口径**：最终 `best.pt` 在 DUO test（项目验证集）以 `imgsz=640` 重新验证。Ultralytics 自动占用了已有实验名并生成 `-2` 后缀，因此最终权重和结果目录均以 `exp3_spd_carafe_yolov8s-2` 为准；旧失败运行记录在消融表中标注为 `failed run`。
+
 ## 四、训练配置（统一，保证可比性）
 
 - imgsz=640 / epochs=150 / batch=16 / seed=0 / device=0 / workers=4
 - 优化器：ultralytics 默认 auto（实际 MuSGD，lr0=0.01，momentum=0.937）
 - 数据：DUO 官方 train 6671 / test 1111（test 兼做验证 + 最终评估，文献主流口径）
+
+### YOLOv8s+SPDConv+P2
+
+训练配置：`imgsz=640 / epochs=150 / batch=16 / seed=0 / workers=4`。 Inner-CIoU ratio=disabled。
+
+| 指标 | 结果 | 相对 SPDConv |
+|---|---:|---:|
+| mAP@50 | 85.85% | +0.32% |
+| mAP@50:95 | 68.08% | +0.40% |
+| mAP@75 | 75.45% | -0.24% |
+| 扇贝 AP@50 | 70.52% | +1.03% |
+
+参数量：10.64M。运行目录：`/mnt/workspace/yolov8_underwater_detection/runs/exp5_spd_p2_yolov8s`。
+
+### YOLOv8s+SPDConv+Inner-CIoU
+
+训练配置：`imgsz=640 / epochs=150 / batch=16 / seed=0 / workers=4`。 Inner-CIoU ratio=0.7。
+
+| 指标 | 结果 | 相对 SPDConv |
+|---|---:|---:|
+| mAP@50 | 85.30% | -0.23% |
+| mAP@50:95 | 67.24% | -0.44% |
+| mAP@75 | 74.75% | -0.94% |
+| 扇贝 AP@50 | 70.14% | +0.65% |
+
+参数量：11.14M。运行目录：`/mnt/workspace/yolov8_underwater_detection/runs/exp6_spd_inner_ciou_yolov8s`。
+
+### YOLOv8s+SPDConv+P2+Inner-CIoU
+
+训练配置：`imgsz=640 / epochs=150 / batch=16 / seed=0 / workers=4`。 Inner-CIoU ratio=0.7。
+
+| 指标 | 结果 | 相对 SPDConv |
+|---|---:|---:|
+| mAP@50 | 86.14% | +0.61% |
+| mAP@50:95 | 67.75% | +0.07% |
+| mAP@75 | 75.66% | -0.03% |
+| 扇贝 AP@50 | 70.73% | +1.24% |
+
+参数量：10.64M。运行目录：`/mnt/workspace/yolov8_underwater_detection/runs/exp7_spd_p2_inner_ciou_yolov8s`。
+
+### 输出槽级联对比
+
+| 实验 | mAP@50:95 Δ | mAP@75 Δ | 扇贝 AP@50 Δ | 达到 +0.5pp |
+|---|---:|---:|---:|---|
+| YOLOv8s+SPDConv+P2 | +0.40pp | -0.24pp | +1.03pp | 是 |
+| YOLOv8s+SPDConv+Inner-CIoU | -0.44pp | -0.94pp | +0.65pp | 是 |
+| YOLOv8s+SPDConv+P2+Inner-CIoU | +0.07pp | -0.03pp | +1.24pp | 是 |
+
+组合相对 YOLOv8s+SPDConv+P2 的三项变化依次为 -0.33pp、+0.21pp、+0.21pp。
+
+组合相对 YOLOv8s+SPDConv+Inner-CIoU 的三项变化依次为 +0.51pp、+0.91pp、+0.59pp。
