@@ -4,9 +4,9 @@ YOLOv8s+RAB,85.01,-0.24,66.58,-1.16,74.28,-0.98,negative,86.32,77.96,87.02,92.19
 YOLOv8s+SPDConv,85.53,+0.28,67.68,-0.06,75.69,+0.43,neutral,87.74,78.22,87.73,92.21,69.49,+1.72,92.68,11.14,exp2_spd_yolov8s,local-run
 YOLOv8s+SPDConv+BiFPN,85.02,-0.23,66.86,-0.88,74.78,-0.48,negative,86.3,79.14,86.4,91.59,69.18,+1.41,92.92,11.14,exp4_spd_bifpn_yolov8s,local-run
 YOLOv8s+SPDConv+CARAFE,85.16,-0.09,67.34,-0.40,74.94,-0.32,negative,87.91,78.05,87.79,91.68,67.84,+0.07,93.34,11.3,exp3_spd_carafe_yolov8s-2,local-run
-YOLOv8s+SPDConv+P2,85.85,+0.60,68.08,+0.34,75.45,+0.19,positive,87.01,79.5,,,70.52,+2.75,,10.64,exp5_spd_p2_yolov8s,DSW-run
+YOLOv8s+SPDConv+P2,85.85,+0.60,68.08,+0.34,75.45,+0.19,positive,87.01,79.5,87.62,91.92,70.52,+2.75,93.33,10.64,exp5_spd_p2_yolov8s,DSW-run
 YOLOv8s+SPDConv+Inner-CIoU,85.3,+0.05,67.24,-0.50,74.75,-0.51,negative,87.41,78.46,86.03,91.72,70.14,+2.37,93.33,11.14,exp6_spd_inner_ciou_yolov8s,DSW-run
 YOLOv8s+SPDConv+P2+Inner-CIoU,86.14,+0.89,67.75,+0.01,75.66,+0.40,neutral,84.72,80.08,88.0,92.36,70.73,+2.96,93.46,10.64,exp7_spd_p2_inner_ciou_yolov8s,DSW-run
 YOLOv8s+P2,86.06,+0.81,67.98,+0.24,76.0,+0.74,neutral,87.56,78.66,88.55,92.37,69.6,+1.83,93.7,10.64,exp8_p2_yolov8s,DSW-run
-YOLOv8s+TRACON,85.62,+0.37,67.88,+0.14,75.49,+0.23,neutral,87.06,78.7,,,69.26,+1.49,,11.21,exp12_tracon_yolov8s,DSW-run
-YOLOv8s+Inner-WIoU,85.74,+0.49,68.07,+0.33,76.16,+0.90,positive,84.6,80.62,,,70.11,+2.34,,11.14,exp13_innerwiou_yolov8s,DSW-run
+YOLOv8s+TRACON,85.62,+0.37,67.88,+0.14,75.49,+0.23,neutral,87.06,78.7,87.97,92.31,69.26,+1.49,92.92,11.21,exp12_tracon_yolov8s,DSW-run
+YOLOv8s+Inner-WIoU,85.74,+0.49,68.07,+0.33,76.16,+0.90,positive,84.6,80.62,88.19,91.79,70.11,+2.34,92.88,11.14,exp13_innerwiou_yolov8s,DSW-run
