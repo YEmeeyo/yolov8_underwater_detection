@@ -110,6 +110,7 @@ from .bifpn import BiFPN_Concat
 from .carafe import CARAFE
 from .rab import RAB
 from .spd import SPDConv
+from .tracon import TRACON
 
 __all__ = (
     "AIFI",
@@ -185,6 +186,7 @@ __all__ = (
     "CARAFE",
     "SCDown",
     "SPDConv",
+    "TRACON",
     "Segment",
     "Segment26",
     "SemanticSegment",

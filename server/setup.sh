@@ -22,6 +22,7 @@ echo ">>> [2/5] ultralytics 安装路径: $SITE"
 echo ">>> [3/5] 覆盖自定义模块与注册补丁 ..."
 PATCH="$PROJ_DIR/server/patches/ultralytics"
 cp -v "$PATCH/nn/modules/spd.py"       "$SITE/nn/modules/"
+cp -v "$PATCH/nn/modules/tracon.py"    "$SITE/nn/modules/"
 cp -v "$PATCH/nn/modules/bifpn.py"     "$SITE/nn/modules/"
 cp -v "$PATCH/nn/modules/rab.py"       "$SITE/nn/modules/"
 cp -v "$PATCH/nn/modules/carafe.py"    "$SITE/nn/modules/"
@@ -46,7 +47,9 @@ if torch.cuda.is_available():
     print(f"  GPU: {p.name} | 显存 {p.total_memory/1e9:.1f}GB")
 from ultralytics.nn.modules.spd import SPDConv
 from ultralytics.nn.modules.bifpn import BiFPN_Concat
+from ultralytics.nn.modules.tracon import TRACON
 print("  自定义模块 SPDConv / BiFPN_Concat 导入成功")
+print("  自定义模块 TRACON 导入成功")
 PY
 
 echo ""

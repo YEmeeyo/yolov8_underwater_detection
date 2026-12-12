@@ -119,13 +119,28 @@ class DFLoss(nn.Module):
 class BboxLoss(nn.Module):
     """Criterion class for computing training losses for bounding boxes."""
 
-    def __init__(self, reg_max: int = 16, inner_ratio: float | None = None):
-        """Initialize box loss with optional center-focused Inner-CIoU."""
+    def __init__(
+        self,
+        reg_max: int = 16,
+        inner_ratio: float | None = None,
+        inner_wiou: bool = False,
+        wiou_alpha: float = 1.7,
+        wiou_delta: float = 2.7,
+        wiou_momentum: float = 0.01,
+    ):
+        """Initialize box loss with optional Inner-CIoU or TIBER Inner-WIoU."""
         super().__init__()
         if inner_ratio is not None and not 0.0 < inner_ratio <= 1.0:
             raise ValueError(f"inner_ratio must be in (0, 1], got {inner_ratio}")
+        if inner_wiou and inner_ratio is None:
+            raise ValueError("Inner-WIoU requires inner_ratio")
         self.dfl_loss = DFLoss(reg_max) if reg_max > 1 else None
         self.inner_ratio = inner_ratio
+        self.inner_wiou = inner_wiou
+        self.wiou_alpha = wiou_alpha
+        self.wiou_delta = wiou_delta
+        self.wiou_momentum = wiou_momentum
+        self.register_buffer("iou_mean", torch.tensor(1.0))
 
     def _inner_scale(self, boxes: torch.Tensor) -> torch.Tensor:
         """Scale xyxy boxes around their centers for Inner-CIoU."""
@@ -152,11 +167,37 @@ class BboxLoss(nn.Module):
         weight = target_scores[fg_mask].sum(-1, keepdim=True)
         pred_boxes = pred_bboxes[fg_mask]
         target_boxes = target_bboxes[fg_mask]
-        if self.inner_ratio is not None:
-            pred_boxes = self._inner_scale(pred_boxes)
-            target_boxes = self._inner_scale(target_boxes)
-        iou = bbox_iou(pred_boxes, target_boxes, xywh=False, CIoU=True)
-        loss_iou = ((1.0 - iou) * weight).sum() / target_scores_sum
+        if self.inner_wiou:
+            base_iou = bbox_iou(pred_boxes, target_boxes, xywh=False, CIoU=False)
+            inner_iou = bbox_iou(
+                self._inner_scale(pred_boxes), self._inner_scale(target_boxes), xywh=False, CIoU=False
+            )
+            iou_loss = 1.0 - base_iou
+            if iou_loss.numel():
+                with torch.no_grad():
+                    self.iou_mean.mul_(1.0 - self.wiou_momentum)
+                    self.iou_mean.add_(self.wiou_momentum * iou_loss.detach().mean().to(self.iou_mean.dtype))
+            beta = iou_loss.detach() / self.iou_mean.clamp_min(1e-7)
+            focus = beta / (self.wiou_delta * torch.pow(self.wiou_alpha, beta - self.wiou_delta))
+
+            pred_x1, pred_y1, pred_x2, pred_y2 = pred_boxes.unbind(-1)
+            target_x1, target_y1, target_x2, target_y2 = target_boxes.unbind(-1)
+            center_distance = ((pred_x1 + pred_x2 - target_x1 - target_x2) / 2).square()
+            center_distance += ((pred_y1 + pred_y2 - target_y1 - target_y2) / 2).square()
+            enclosing_width = torch.maximum(pred_x2, target_x2) - torch.minimum(pred_x1, target_x1)
+            enclosing_height = torch.maximum(pred_y2, target_y2) - torch.minimum(pred_y1, target_y1)
+            enclosing_diagonal = (enclosing_width.square() + enclosing_height.square()).detach().clamp_min(1e-7)
+            distance_attention = torch.exp(center_distance.unsqueeze(-1) / enclosing_diagonal.unsqueeze(-1))
+
+            # TIBER-YOLO Eq. (14): replace IoU by Inner-IoU in WIoU-v3 loss.
+            inner_wiou_loss = focus * distance_attention * iou_loss + base_iou - inner_iou
+            loss_iou = (inner_wiou_loss * weight).sum() / target_scores_sum
+        else:
+            if self.inner_ratio is not None:
+                pred_boxes = self._inner_scale(pred_boxes)
+                target_boxes = self._inner_scale(target_boxes)
+            iou = bbox_iou(pred_boxes, target_boxes, xywh=False, CIoU=True)
+            loss_iou = ((1.0 - iou) * weight).sum() / target_scores_sum
 
         # DFL loss
         if self.dfl_loss:
@@ -404,7 +445,8 @@ class v8DetectionLoss:
             topk2=tal_topk2,
         )
         inner_ratio = getattr(model, "yaml", {}).get("inner_iou_ratio")
-        self.bbox_loss = BboxLoss(m.reg_max, inner_ratio=inner_ratio).to(device)
+        inner_wiou = getattr(model, "yaml", {}).get("inner_wiou", False)
+        self.bbox_loss = BboxLoss(m.reg_max, inner_ratio=inner_ratio, inner_wiou=inner_wiou).to(device)
         self.proj = torch.arange(m.reg_max, dtype=torch.float, device=device)
 
     def preprocess(self, targets: torch.Tensor, batch_size: int, scale_tensor: torch.Tensor) -> torch.Tensor:

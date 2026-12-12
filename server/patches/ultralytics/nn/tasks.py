@@ -73,6 +73,7 @@ from ultralytics.nn.modules import (
     CARAFE,
     SCDown,
     SPDConv,
+    TRACON,
     Segment,
     Segment26,
     SemanticSegment,
@@ -2132,6 +2133,7 @@ def parse_model(d, ch, verbose=True):
             A2C2f,
             RAB,
             SPDConv,
+            TRACON,
         }
     )
     repeat_modules = frozenset(  # modules with 'repeat' arguments
@@ -2151,6 +2153,7 @@ def parse_model(d, ch, verbose=True):
             C2fCIB,
             C2PSA,
             A2C2f,
+            TRACON,
         }
     )
     for i, (f, n, m, args) in enumerate(d["backbone"] + d["head"]):  # from, number, module, args

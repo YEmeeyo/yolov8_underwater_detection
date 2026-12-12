@@ -177,3 +177,70 @@ mAP@75 -0.91），未达验收线（任一项 +0.5pp），弃用。
 | +YOLOv8s+P2（本任务） | 86.06 | +0.14 | 67.98 | +0.19 | 76.00 | +0.61 | 69.60 | -0.47 |
 
 YOLOv8s+P2 的 P=87.56%、R=78.66%，参数量为 10.64M。其 mAP@50:95 为 67.98%，低于 SPDConv+P2 的 68.08%，最终方案保留 SPDConv+P2。
+
+### YOLOv8s+TRACON 组件复现
+
+训练配置：`imgsz=640 / epochs=150 / batch=16 / seed=0 / workers=4`，预训练权重为项目根目录 `yolov8s.pt`，优化器使用 Ultralytics auto。
+
+结构与损失：Backbone C2f stages replaced by C2f-TRACON, following TIBER-YOLO Fig. 5.
+
+| 指标 | 结果 |
+|---|---:|
+| mAP@50 | 85.62% |
+| mAP@50:95 | 67.88% |
+| mAP@75 | 75.49% |
+| Precision | 87.06% |
+| Recall | 78.70% |
+| holothurian AP@50 | 87.97% |
+| echinus AP@50 | 92.31% |
+| scallop AP@50 | 69.26% |
+| starfish AP@50 | 92.92% |
+| 参数量 | 11.21M |
+
+相对 TIBER 论文 DUO YOLOv8s 基线 85.70% 的 mAP@50 变化为 -0.08pp，复现阈值（+0.80pp）未达到。
+
+实现核对：TRACON 的结构对应论文 Fig. 5，RFAConv 计算取自组件官方仓库 `Liuchen1997/RFAConv` 的 `Detection/YOLOv5/models/common.py`，仓库提交 `df71c1a`。该仓库当前没有 `Detection/YOLOv8` 源码目录，只有一个 YOLOv8n YAML 示例，且该 YAML 使用 `NovelConv`。Triplet Attention 按论文 Fig. 4 的 C-H、C-W、H-W 三分支与 Conv-BN-SiLU 拼装。
+
+复现差异：TIBER 报告使用 PyTorch 2.1.0 和 RTX 4090，本项目环境为 Ultralytics 8.4.228、PyTorch 2.3.1+cu121 和 NVIDIA A10。DUO 划分（6671/1111）、输入尺寸和训练超参数一致。未发现与 Fig. 5 描述不符的结构差异，当前结果更可能受训练环境及实现栈差异影响，尚不能据单次实验确定精度差距的具体来源。
+
+运行目录：`/mnt/workspace/yolov8_underwater_detection/runs/exp12_tracon_yolov8s`。
+
+### YOLOv8s+Inner-WIoU 组件复现
+
+训练配置：`imgsz=640 / epochs=150 / batch=16 / seed=0 / workers=4`，预训练权重为项目根目录 `yolov8s.pt`，优化器使用 Ultralytics auto。
+
+结构与损失：Standard YOLOv8s with Inner-WIoU Eq. (14), inner_ratio=0.7, WIoU-v3 alpha=1.7, delta=2.7, momentum=0.01.
+
+| 指标 | 结果 |
+|---|---:|
+| mAP@50 | 85.74% |
+| mAP@50:95 | 68.07% |
+| mAP@75 | 76.16% |
+| Precision | 84.60% |
+| Recall | 80.62% |
+| holothurian AP@50 | 88.19% |
+| echinus AP@50 | 91.79% |
+| scallop AP@50 | 70.11% |
+| starfish AP@50 | 92.88% |
+| 参数量 | 11.14M |
+
+相对 TIBER 论文 DUO YOLOv8s 基线 85.70% 的 mAP@50 变化为 +0.04pp，复现阈值（+0.80pp）未达到。
+
+实现核对：Inner-IoU 中心缩放对照组件官方仓库 `malagoutou/Inner-IoU` 的 `innerciou.py`，本实验沿用项目既有 `inner_ratio=0.7`。WIoU-v3 的 EMA、α=1.7、δ=2.7 和非单调增益对照官方仓库 `Instinct323/Wise-IoU` 的 `iou.py`。
+
+公式口径：TIBER 论文 Eq. (14) 定义 `LInner-WIoU = LWIoUv3 + IoU - IoUinner`，本实现遵循该公式。任务描述中“在 Inner 缩放框上算 IoU 后直接乘 `r·R`”是该式的简写，若直接替换整个回归损失会漏掉 `IoU - IoUinner` 校正项。TIBER 正文没有给出其 Inner-IoU ratio 的具体实验取值，因此本实验使用项目已验证过的 0.7。
+
+复现差异：TIBER 报告使用 PyTorch 2.1.0 和 RTX 4090，本项目环境为 Ultralytics 8.4.228、PyTorch 2.3.1+cu121 和 NVIDIA A10。DUO 划分（6671/1111）、输入尺寸和训练超参数一致。WIoU-v3 与 Inner-IoU 公式按组件官方实现及论文公式接入，当前未发现公式接线错误；单次复跑仍无法区分环境、随机性和论文中未公开的具体实现细节造成的差距。
+
+运行目录：`/mnt/workspace/yolov8_underwater_detection/runs/exp13_inner_wiou_yolov8s`。
+
+### TIBER-YOLO 两个单模块复现结论
+
+| 模块 | 论文基线 mAP@50 | 实测 mAP@50 | 实际增益 Δ | 论文目标增益 | +0.80pp 阈值 |
+|---|---:|---:|---:|---:|---|
+| TRACON | 85.70% | 85.62% | -0.08pp | +1.10pp | 未达到 |
+| Inner-WIoU | 85.70% | 85.74% | +0.04pp | +1.20pp | 未达到 |
+
+两项均未达到复现阈值。TRACON 实测 mAP@50 与论文基线接近，结构参数量为 11.21M，与论文报告的 TRACON 变体 11.2M 一致；Inner-WIoU 的 mAP@50 提升幅度较小。未发现模块接线与论文图式或 Inner-WIoU Eq. (14) 的明确偏差。主要可确认的差异是论文与本项目的 PyTorch/GPU 环境不同；RFAConv 官方仓库未提供预期的 YOLOv8 源码目录，复现采用其官方 YOLOv5 检测实现并按论文 Fig. 5 拼装。
+
+训练期间曾将 Inner-WIoU 与 TRACON 并行启动，因 TRACON 速度明显下降而停止并行尝试。并行尝试的 4 轮 checkpoint 保留于 `runs/interrupted/`，不计入本节结果；最终 Inner-WIoU 结果来自独立完成的 150 轮训练。
