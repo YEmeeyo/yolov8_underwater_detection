@@ -1,0 +1,6 @@
+﻿model,seed,epochs,env,mAP50,mAP50_95,mAP75,precision,recall,holothurian_AP50,echinus_AP50,scallop_AP50,starfish_AP50,params_M,run_dir
+YOLOv8s,1,150,DSW-A10,0.8484,0.6774,0.7503,0.8462,0.8011,0.8789,0.9163,0.6713,0.9271,11.14,/mnt/workspace/yolov8_underwater_detection/runs/exp9_baseline_yolov8s_seed1
+YOLOv8s,2,150,DSW-A10,0.8568,0.6784,0.7566,0.8763,0.7734,0.8925,0.9170,0.6858,0.9320,11.14,/mnt/workspace/yolov8_underwater_detection/runs/exp10_baseline_yolov8s_seed2_parallel
+YOLOv8s,3,150,DSW-A10,0.8523,0.6763,0.7508,0.8863,0.7729,0.8796,0.9219,0.6761,0.9315,11.14,/mnt/workspace/yolov8_underwater_detection/runs/exp11_baseline_yolov8s_seed3_parallel
+YOLOv8s,MEAN,150,DSW-A10,0.8525,0.6774,0.7526,0.8696,0.7825,0.8837,0.9184,0.6777,0.9302,11.14,n=3 (seed 1/2/3)
+YOLOv8s,STD,150,DSW-A10,0.0042,0.0011,0.0035,0.0209,0.0161,0.0077,0.0031,0.0074,0.0027,11.14,sample std (n-1)
