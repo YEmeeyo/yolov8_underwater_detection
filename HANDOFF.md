@@ -18,7 +18,7 @@
 | 网络 | YOLOv8s + 三槽位模块化改造（表征槽 → 融合槽 → 输出槽） |
 | 已定稿方案 | **YOLOv8s + SPDConv + P2 头**（85.85 / **68.08** / 75.45 / 扇贝 70.52，参数 10.64M） |
 | 已有数据 | 11 行完整消融表（含每类 AP）：`results/ablation_unified.csv` |
-| **你唯一要做的实验** | **SPDConv + P2 + Inner-WIoU**（三槽位级联的最后一块拼图），单次约 2.5~3 小时 |
+| **你唯一要做的实验** | **SPDConv + P2 + Inner-WIoU**（三槽位级联的最后一块拼图），单次约 2.5~3 小时。**代码已全部就绪，一条命令即可开跑**（见 §3.4） |
 | 验收线 | 相对 SPDConv+P2 基准，mAP@50:95 或 mAP@75 或 扇贝 AP **+0.5pp** 才算成立 |
 | 交付物 | 1 个新 CSV 行 + 1 段实验日志 + 1 个明确判定（采纳 / 中性 / 负结果） |
 
@@ -104,40 +104,34 @@ TRACON 85.62%（论文基线 85.70%，-0.08）、Inner-WIoU 85.74%（+0.04），
 - **所以本实验的价值不在"涨点"，而在"闭环"**：涨了就是最终方案升级，不涨就是一个有价值的负结果
   （证明"损失函数改造在定位瓶颈已解决后无效"，与 exp7 互为佐证，正好支撑"干预必须对症成因"这条主线）。
 
-### 3.2 改动清单（3 个文件，改动量很小）
+### 3.2 代码已就位（**不需要改任何文件**）
 
-**① 新建 `src/models/yolov8s-spd-p2-wiou.yaml`**
+实验所需的两个改动**已经在仓库里提交好了**，你只需要跑命令：
 
-做法：把 `src/models/yolov8s-spd-p2.yaml` **整份复制**，只在 `scales` 之后追加两行，`backbone` / `head` 一个字都不改：
+| 文件 | 状态 | 内容 |
+|---|---|---|
+| `src/models/yolov8s-spd-p2-wiou.yaml` | ✅ 已建 | 与 `yolov8s-spd-p2.yaml` 结构逐行一致（已逐行比对：34 行结构行全部保留，仅多 2 个键） |
+| `src/tools/train_output_slot.py` | ✅ 已加 | `EXPERIMENTS["p2_wiou"]` → `exp14_spd_p2_inner_wiou_yolov8s`，`P2_WIOU_YAML` 常量已声明 |
+| `server/patches/ultralytics/utils/loss.py` | ✅ 无需改 | Inner-WIoU 早就实现了（exp13 用的就是它），本次只是把它和 P2 结构第一次拼在一起 |
+
+新 yaml 的关键 6 行（`backbone` / `head` 与 p2 版完全一致，此处省略）：
 
 ```yaml
-# YOLOv8s + SPDConv + P2 head + TIBER Inner-WIoU (inner_ratio=0.7)
 nc: 4
 scales:
   s: [0.33, 0.50, 1024]
-inner_iou_ratio: 0.7     # ← 新增
-inner_wiou: true         # ← 新增
+inner_iou_ratio: 0.7     # ← 相对 p2 版新增
+inner_wiou: true         # ← 相对 p2 版新增
 ```
 
-原理：`server/patches/ultralytics/utils/loss.py` 里 `v8DetectionLoss.__init__` 会读
+**为什么是两个键**：`loss.py` 的 `v8DetectionLoss.__init__` 会读
 `model.yaml["inner_iou_ratio"]` 与 `model.yaml["inner_wiou"]`，据此实例化 `BboxLoss(inner_wiou=True)`，
-走 TIBER Eq.(14) 的 `L = L_WIoUv3 + IoU - IoU_inner`。**两个键必须同时存在**，只写 `inner_wiou: true`
+走 TIBER Eq.(14) 的 `L = L_WIoUv3 + IoU - IoU_inner`。**两个键必须同时存在**——只写 `inner_wiou: true`
 会在 `BboxLoss.__init__` 里直接抛 `ValueError: Inner-WIoU requires inner_ratio`。
+所以如果你想照着自己再建一个变体（比如 ratio=0.5 或 0.9），照抄这两行、改数字即可，别只写一个键。
 
-**② 在 `src/tools/train_output_slot.py` 的 `EXPERIMENTS` 里加一条**
-
-```python
-    "p2_wiou": {
-        "method": "YOLOv8s+SPDConv+P2+Inner-WIoU",
-        "name": "exp14_spd_p2_inner_wiou_yolov8s",
-        "yaml": BASE / "src" / "models" / "yolov8s-spd-p2-wiou.yaml",
-        "inner_ratio": None,   # 已写死在 yaml 内，这里置 None 避免被 model_config_path 二次覆盖
-    },
-```
-
-（`inner_ratio=None` 时脚本直接用 yaml 原文件训练，行为与 exp13 走 `train_reproduce.py` 完全一致，路径最少、故障点最少。）
-
-**③ 无。** loss.py 补丁、模块注册、数据配置都不需要动——Inner-WIoU 只是损失开关，P2 头已存在于 p2 yaml。
+> 别把 `inner_iou_ratio` 写进 `EXPERIMENTS` 条目的 `inner_ratio` 字段：脚本会据此另存一份
+> `runs/model_configs/p2_wiou.yaml` 并训练它。本次特意置 `None`，直接用 yaml 原文件，少一层间接。
 
 ### 3.3 训练前自检（务必跑，30 秒，能挡住 90% 的配置失效）
 
@@ -164,16 +158,28 @@ python -c "import ultralytics,os;print(os.path.dirname(ultralytics.__file__))" |
   xargs -I{} grep -c inner_wiou {}/utils/loss.py     # 应 ≥ 5
 ```
 
-### 3.4 运行
+### 3.4 运行（一条命令）
 
 ```bash
 cd <项目根目录>
 python src/tools/train_output_slot.py --experiment p2_wiou
 ```
 
+要挂后台跑（推荐，退出 SSH 不中断、日志可回看）：
+
+```bash
+cd <项目根目录>
+nohup python -u src/tools/train_output_slot.py --experiment p2_wiou \
+  > runs/train_p2_wiou.log 2>&1 &
+tail -f runs/train_p2_wiou.log     # 看进度；Ctrl+C 只退出 tail，不影响训练
+```
+
 脚本会：`YOLO(yaml).load(yolov8s.pt)` → 训练 150 轮到 `runs/exp14_spd_p2_inner_wiou_yolov8s/` →
-用 `best.pt` 重新 val → 写入 `results/ablation.csv` + 追加 `results/experiment_log.md`。
-建议 `nohup ... > runs/train_p2_wiou.log 2>&1 &` 挂后台，退出 SSH 不会中断。
+用 `best.pt` 在 test 上重新 val → 自动写入 `results/ablation.csv` 与 `results/experiment_log.md` →
+末尾打印一行 `YOLOv8s+SPDConv+P2+Inner-WIoU: mAP50=..., mAP50-95=..., mAP75=...`。
+
+**中途要停**：`ps aux | grep train_output_slot` 找到 PID 后 `kill <PID>`。已训完的 epoch 会留在
+`runs/exp14*/weights/last.pt`，可用 `resume` 续训；但**正式结果请一次跑完**，续训的 lr schedule 与一次性训练不完全等价。
 
 **预期耗时**：A10 上 exp5（P2）用了 8744s≈2.4h，exp13（Inner-WIoU）6425s≈1.8h，本实验约 **2.5~3.2 小时**。
 **显存**：P2 分支多一个 160×160 检测头，A10 24GB 上 batch=16 正常（exp5 已验证）。若新机器 ≤12GB 显存，
@@ -196,7 +202,7 @@ python src/tools/train_output_slot.py --experiment p2_wiou
 ### 3.6 结果落盘（三处都要写，脚本只帮你写前两处）
 
 1. `results/ablation.csv` —— 脚本自动 append（原始账本，含每类 AP）。**检查一眼**：方法名、run_dir、参数是否正确。
-2. `results/experiment_log.md` —— 脚本自动 append 一段。**但它算的 Δ 是错的**（见第 6 节坑 1），必须手工把 Δ 列改成相对 85.25 / 67.74 / 75.26 / 67.77，并补上"结论 / 原因分析 / 是否采纳"三句。
+2. `results/experiment_log.md` —— 脚本自动 append 一段，Δ 已按统一基准（85.25 / 67.74 / 75.26 / 67.77）计算（2026-12-12 已修正，见第 6 节坑 1），核对一眼数字即可。**但要手工补上"结论 / 原因分析 / 是否采纳"三句**——脚本只会写指标表。
 3. `results/ablation_unified.csv` —— **脚本不会写这张表，必须手工加一行**。列顺序：
 
    `method, mAP50, d50, mAP50_95, d5095, mAP75, d75, d_verdict, precision, recall, holothurian_AP50, echinus_AP50, scallop_AP50, d_scallop, starfish_AP50, params_M, run_dir, env_tag`
@@ -298,10 +304,10 @@ grep -rn "D:/CodeProjects" src/ data/ | head   # 应为空
 
 ## 6. 已知坑（都是踩过的，务必看）
 
-1. **`train_output_slot.py` 的 `append_log()` 里基线是过期的**：它硬编码
-   `baseline = {mAP50: 0.8592, mAP50_95: 0.6779, mAP75: 0.7539, scallop: 0.7007}`（那是已被归档的本地 seed0 旧基线），
-   而全项目现在统一到 85.25 / 67.74 / 75.26 / 67.77。**脚本生成的 Δ 列是错的，必须手工改**。
-   顺手把这个函数里的四个数改成 `0.8525 / 0.6774 / 0.7526 / 0.6777`（并删掉注释里的旧口径），一劳永逸。
+1. ~~`train_output_slot.py` 的 `append_log()` 里基线是过期的~~ —— **已修（2026-12-12）**。
+   原来硬编码 `{mAP50: 0.8592, mAP50_95: 0.6779, mAP75: 0.7539, scallop: 0.7007}`（已归档的本地 seed0 旧基线），
+   现已改为统一基准 `0.8525 / 0.6774 / 0.7526 / 0.6777`，日志小标题也改成"Δ 相对 YOLOv8s 基线（seed1-3 均值）"。
+   **若你后来又改了基准，记得同步这一个函数**——它和 `ablation_unified.csv` 是两处独立的硬编码，容易再次脱钩。
 2. **脚本只写 `results/ablation.csv`（原始账本），从不写 `results/ablation_unified.csv`（论文引用表）**。
    后者要手工加行，见 3.6。
 3. **`ablation.csv` 是纯 append 账本**，6 个训练脚本都会往里追加，重复跑会追加重复行。**不要用脚本整理的思路重写这个文件**；清理脏行只能手工删单行（历史上有过一行 `CARAFE (failed run)` 的失败运行脏数据，已删除）。
@@ -320,8 +326,9 @@ grep -rn "D:/CodeProjects" src/ data/ | head   # 应为空
 | `results/experiment_log.md` | 实验全过程日志：每个尝试的做法、数字、根因分析、决策（**接手第一件事读它**） |
 | `results/baseline_dsw.csv` / `baseline_repeats.csv` | 基线 seed1/2/3 原始值与均值/std |
 | `results/archive/baseline_local_seed0.csv` | 已归档的本地 seed0 旧基线（**不计入主口径**） |
-| `src/tools/train_output_slot.py` | 输出槽实验驱动（EXPERIMENTS 字典，本实验加条目在这里） |
+| `src/tools/train_output_slot.py` | 输出槽实验驱动（`EXPERIMENTS` 已含 `p2_wiou` 条目） |
 | `src/tools/train_reproduce.py` | 文献复现（TRACON / Inner-WIoU）驱动 |
+| `src/models/yolov8s-spd-p2-wiou.yaml` | **本次实验的结构**：p2 版 + Inner-WIoU 两个损失键（已就位） |
 | `src/models/yolov8s-spd-p2.yaml` | 定稿方案结构（SPDConv + P2 头） |
 | `src/models/yolov8s-inner-wiou.yaml` | Inner-WIoU 损失开关的写法参考（exp13 用的就是它） |
 | `server/setup.sh` / `server/smoke_test.py` | 环境一键配置 / 冒烟测试 |

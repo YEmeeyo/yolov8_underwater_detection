@@ -14,6 +14,7 @@ DATA = BASE / "data" / "duo.yaml"
 SPD_YAML = BASE / "src" / "models" / "yolov8s-spd.yaml"
 P2_YAML = BASE / "src" / "models" / "yolov8s-spd-p2.yaml"
 P2_NOSPD_YAML = BASE / "src" / "models" / "yolov8s-p2.yaml"
+P2_WIOU_YAML = BASE / "src" / "models" / "yolov8s-spd-p2-wiou.yaml"
 WEIGHT = BASE / "yolov8s.pt"
 PROJECT = BASE / "runs"
 ABLATION_CSV = BASE / "results" / "ablation.csv"
@@ -48,6 +49,12 @@ EXPERIMENTS = {
         "name": "exp8_p2_yolov8s",
         "yaml": P2_NOSPD_YAML,
         "inner_ratio": None,
+    },
+    "p2_wiou": {
+        "method": "YOLOv8s+SPDConv+P2+Inner-WIoU",
+        "name": "exp14_spd_p2_inner_wiou_yolov8s",
+        "yaml": P2_WIOU_YAML,
+        "inner_ratio": None,  # 已写死在 yaml 内，勿再覆盖
     },
 }
 
@@ -95,8 +102,9 @@ def append_result(record: dict) -> None:
 
 
 def append_log(experiment: dict, metrics: dict, params_m: float, run_dir: Path) -> None:
-    baseline = {"mAP50": 0.8592, "mAP50_95": 0.6779, "mAP75": 0.7539,
-                "scallop_AP50": 0.7007}
+    # 统一基准: YOLOv8s seed1-3 均值 (results/baseline_dsw.csv), 全项目唯一 Δ 基准。
+    baseline = {"mAP50": 0.8525, "mAP50_95": 0.6774, "mAP75": 0.7526,
+                "scallop_AP50": 0.6777}
     deltas = {
         "mAP50": metrics["mAP50"] - baseline["mAP50"],
         "mAP50_95": metrics["mAP50_95"] - baseline["mAP50_95"],
@@ -109,7 +117,7 @@ def append_log(experiment: dict, metrics: dict, params_m: float, run_dir: Path) 
             "训练配置：`imgsz=640 / epochs=150 / batch=16 / seed=0 / workers=4`。"
             f" Inner-CIoU ratio={experiment['inner_ratio'] or 'disabled'}。\n\n"
         )
-        stream.write("| 指标 | 结果 | 相对 YOLOv8s 基线 |\n|---|---:|---:|\n")
+        stream.write("| 指标 | 结果 | Δ 相对 YOLOv8s 基线（seed1-3 均值） |\n|---|---:|---:|\n")
         stream.write(f"| mAP@50 | {metrics['mAP50']:.2%} | {deltas['mAP50']:+.2%} |\n")
         stream.write(f"| mAP@50:95 | {metrics['mAP50_95']:.2%} | {deltas['mAP50_95']:+.2%} |\n")
         stream.write(f"| mAP@75 | {metrics['mAP75']:.2%} | {deltas['mAP75']:+.2%} |\n")
